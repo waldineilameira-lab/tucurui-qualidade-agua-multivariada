@@ -301,15 +301,28 @@ with aba2:
                 default=[c for c in ["val_vazaoafluente", "val_vazaodefluente"] if c in disponiveis],
                 format_func=lambda c: f"{ons.VARIAVEIS[c][0]} ({ons.VARIAVEIS[c][1]})")
             if escolha:
-                longo = hist.melt(id_vars="data", value_vars=escolha, var_name="variavel",
-                                  value_name="valor")
-                longo["variavel"] = longo["variavel"].map(
-                    lambda c: f"{ons.VARIAVEIS[c][0]} ({ons.VARIAVEIS[c][1]})")
+                # Calendário diário completo: dias sem medição (anos não selecionados)
+                # viram lacunas no gráfico, em vez de uma reta ligando os períodos.
+                diario = (hist.set_index("data")[escolha]
+                          .resample("D").mean().reset_index())
+                longo = diario.melt(id_vars="data", value_vars=escolha, var_name="coluna",
+                                    value_name="valor")
+                longo["variavel"] = longo["coluna"].map(lambda c: ons.VARIAVEIS[c][0])
+                longo["unidade"] = longo["coluna"].map(lambda c: ons.VARIAVEIS[c][1])
+                unidades = list(dict.fromkeys(ons.VARIAVEIS[c][1] for c in escolha))
+
+                # Um painel por unidade (m³/s, m, %), cada um com sua própria escala
                 fig = px.line(longo, x="data", y="valor", color="variavel",
+                              facet_row="unidade", category_orders={"unidade": unidades},
                               labels={"data": "", "valor": "", "variavel": ""})
-                fig.update_layout(height=430, legend=dict(orientation="h", y=1.1),
-                                  margin=dict(t=30, l=10, r=10, b=10))
+                fig.update_traces(connectgaps=False)
+                fig.update_yaxes(matches=None, title_text="")
+                fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))
+                fig.update_layout(height=260 * len(unidades) + 80,
+                                  legend=dict(orientation="h", y=1.08),
+                                  margin=dict(t=40, l=10, r=40, b=10))
                 st.plotly_chart(fig)
+                st.caption("Um painel por unidade de medida, cada um com sua própria escala.")
 
             with st.expander("Tabela de dados"):
                 st.dataframe(hist.sort_values("data", ascending=False))
