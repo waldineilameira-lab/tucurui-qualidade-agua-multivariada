@@ -6,6 +6,20 @@ Reprodução em Python da minha dissertação de mestrado em Ciências e Meio Am
 
 ![Biplot da ACP](docs/img/03_biplot.png)
 
+[![Abrir no GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/waldineilameira-lab/tucurui-qualidade-agua-multivariada)
+
+## App de monitoramento (Streamlit)
+
+O projeto inclui um app com três abas:
+
+| Aba | O que faz | Dados |
+|---|---|---|
+| 📊 **Dissertação interativa** | Biplot, scree plot, correlações, dendrograma e perfil dos grupos, com filtros por ano e ponto | Eletronorte, 2004–2010 |
+| 🌊 **Reservatório hoje** | Nível, volume útil e vazões diárias da UHE Tucuruí, com variação em 7 dias | ONS, atualizado 3× ao dia |
+| 🧪 **Classificar nova amostra** | Recebe os valores de uma coleta nova (ou um CSV com várias) e indica a qual grupo da dissertação ela se parece, com alerta de eutrofização e comparação com a CONAMA 357/2005 | Modelo treinado nos dados da dissertação |
+
+O classificador usa o centroide mais próximo em 8 parâmetros e acerta **18 de 21 amostras (86%)** em validação cruzada *leave-one-out*.
+
 ---
 
 ## Contexto
@@ -22,10 +36,18 @@ A Usina Hidrelétrica de Tucuruí é a segunda maior do Brasil, e seu reservató
 | Período | 2004 a 2010 (médias anuais) |
 | Pontos | **M1** barragem (exutório) · **M3** calha central · **M5** montante (entrada do reservatório) |
 | Matriz | 21 amostras (3 pontos × 7 anos) × 14 parâmetros |
-| Parâmetros | Temperatura, OD, pH, condutividade, Fe²⁺, Fe³⁺, NH₄⁺, NO₃⁻, PO₄³⁻, P total, sólidos totais solúveis, pigmentação, turbidez, potencial redox |
+| Parâmetros | Temperatura, OD, pH, condutividade, Fe²⁺, Fe³⁺, NH₄⁺, NO₃⁻, PO₄³⁻, P total, sólidos totais em suspensão, pigmentação, turbidez, potencial redox |
 | Referência legal | Resolução CONAMA 357/2005 |
 
-O arquivo [`data/tucurui_autoescalado.csv`](data/tucurui_autoescalado.csv) contém a matriz **autoescalada** (média 0 e desvio 1 por parâmetro), recuperada da Tabela 03 da dissertação. Os dados brutos originais em mg/L e µg/L não estão mais disponíveis.
+| Arquivo | Conteúdo |
+|---|---|
+| [`data/tucurui_autoescalado.csv`](data/tucurui_autoescalado.csv) | Matriz **autoescalada** (média 0 e desvio 1 por parâmetro), recuperada da Tabela 03 da dissertação |
+| [`data/parametros_escala.json`](data/parametros_escala.json) | Média e desvio padrão originais de 8 parâmetros (T, pH, CE, NH₄⁺, PO₄³⁻, P, STS, turbidez), recuperados a partir da Tabela 02 com erro < 0,01 |
+| [`data/tucurui_medias_reconstruidas.csv`](data/tucurui_medias_reconstruidas.csv) | Médias anuais desses 8 parâmetros em unidades reais |
+
+Os dados brutos originais foram perdidos; os arquivos acima foram reconstruídos a partir das tabelas publicadas na dissertação.
+
+**Dados de operação (aba "Reservatório hoje"):** [Dados Hidrológicos de Reservatórios – base diária](https://dados.ons.org.br/dataset/dados-hidrologicos-res), Portal de Dados Abertos do ONS.
 
 ## Método
 
@@ -83,6 +105,12 @@ Destaques: P × STS (0,72), OD × turbidez (0,71), T × OD (−0,68) e Fe³⁺ �
 
 ## Como executar
 
+### Opção 1 · No navegador, sem instalar nada (GitHub Codespaces)
+
+Clique no botão **Open in GitHub Codespaces** acima. O ambiente cria a `.venv`, instala as dependências e abre o app automaticamente.
+
+### Opção 2 · No seu computador (VSCode)
+
 ```bash
 git clone https://github.com/waldineilameira-lab/tucurui-qualidade-agua-multivariada.git
 cd tucurui-qualidade-agua-multivariada
@@ -92,33 +120,39 @@ python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 
 pip install -r requirements.txt
-python src/analise.py
+streamlit run app.py          # abre o app em http://localhost:8501
+python src/analise.py         # recria os gráficos estáticos em docs/img/
 ```
-
-O script recria todos os gráficos em `docs/img/` e as tabelas em `docs/resultados/`.
 
 ## Estrutura
 
 ```
+├── app.py                         # app Streamlit (3 abas)
 ├── data/
-│   └── tucurui_autoescalado.csv   # matriz 21 × 14 autoescalada
+│   ├── tucurui_autoescalado.csv   # matriz 21 × 14 autoescalada
+│   ├── parametros_escala.json     # média e desvio originais (8 parâmetros)
+│   └── tucurui_medias_reconstruidas.csv
+├── src/
+│   ├── modelo.py                  # ACP, agrupamento de Ward, classificador
+│   ├── ons.py                     # leitura dos dados diários do ONS
+│   └── analise.py                 # gera os gráficos estáticos do README
 ├── docs/
 │   ├── img/                       # gráficos gerados
 │   └── resultados/                # autovalores, loadings, escores e grupos, correlações
-├── src/
-│   └── analise.py                 # ACP + agrupamento + gráficos
+├── .devcontainer/                 # configuração do GitHub Codespaces
 └── requirements.txt
 ```
 
 ## Limitações
 
 - Os dados são **médias anuais**, o que esconde a variação sazonal (cheia e estiagem).
-- Apenas a matriz autoescalada foi preservada, então não é possível comparar os valores diretamente com os limites da CONAMA 357/2005 neste repositório.
-- Com 21 amostras, os resultados são exploratórios e indicam padrões, não relações de causa.
+- Só 8 dos 14 parâmetros puderam ser reconstruídos em unidades reais. Entre eles, apenas o **fósforo total do ponto M5 em 2009 (56 µg/L)** ficou acima da referência de 50 µg/L.
+- Com 21 amostras, os resultados são exploratórios e indicam padrões, não relações de causa. O classificador é uma indicação, não um laudo.
+- A aba "Reservatório hoje" mostra dados **hidráulicos** do ONS (nível e vazões). Não há fonte pública de qualidade da água de Tucuruí em tempo real.
 
 ## Tecnologias
 
-Python · pandas · NumPy · SciPy · Matplotlib · Estatística multivariada (ACP, Ward)
+Python · pandas · NumPy · SciPy · Streamlit · Plotly · Matplotlib · Estatística multivariada (ACP, Ward) · Dados abertos (ONS) · GitHub Codespaces
 
 ## Referência e autoria
 

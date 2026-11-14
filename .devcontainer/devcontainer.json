@@ -1,0 +1,24 @@
+{
+  "name": "Tucuruí · Qualidade da Água",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "customizations": {
+    "codespaces": {
+      "openFiles": ["README.md", "app.py"]
+    },
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
+        "python.terminal.activateEnvironment": true
+      },
+      "extensions": ["ms-python.python", "ms-python.vscode-pylance"]
+    }
+  },
+  "postCreateCommand": "python -m venv .venv && .venv/bin/pip install --upgrade pip && .venv/bin/pip install -r requirements.txt",
+  "postAttachCommand": {
+    "app": ".venv/bin/streamlit run app.py --server.enableCORS false --server.enableXsrfProtection false"
+  },
+  "portsAttributes": {
+    "8501": { "label": "App Streamlit", "onAutoForward": "openPreview" }
+  },
+  "forwardPorts": [8501]
+}

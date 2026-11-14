@@ -33,7 +33,7 @@ ROTULOS = {
     "T": "Temperatura", "OD": "Oxigênio dissolvido", "pH": "pH",
     "CE": "Condutividade elétrica", "Fe2": "Fe²⁺", "Fe3": "Fe³⁺",
     "NH4": "Amônia (NH₄⁺)", "NO3": "Nitrato (NO₃⁻)", "PO4": "Fosfato (PO₄³⁻)",
-    "P": "Fósforo total", "STS": "Sólidos totais solúveis", "Pig": "Pigmentação",
+    "P": "Fósforo total", "STS": "Sólidos totais em suspensão", "Pig": "Pigmentação",
     "Turb": "Turbidez", "ORP": "Potencial redox",
 }
 
@@ -52,7 +52,7 @@ def acp(X: np.ndarray):
 
     Retorna autovalores, autovetores (colunas = CPs) e escores.
     O sinal de cada CP é ajustado para coincidir com a dissertação
-    (Sólidos totais solúveis com peso positivo na CP1).
+    (Sólidos totais em suspensão com peso positivo na CP1).
     """
     R = np.corrcoef(X, rowvar=False)
     autovalores, autovetores = np.linalg.eigh(R)
