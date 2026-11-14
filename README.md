@@ -6,7 +6,9 @@ Reprodução em Python da minha dissertação de mestrado em Ciências e Meio Am
 
 ![Biplot da ACP](docs/img/03_biplot.png)
 
-[![Abrir no GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/waldineilameira-lab/tucurui-qualidade-agua-multivariada)
+[![App ao vivo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://tucurui-qualidade-agua.streamlit.app/) [![Abrir no GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/waldineilameira-lab/tucurui-qualidade-agua-multivariada)
+
+**🚀 App ao vivo:** [tucurui-qualidade-agua.streamlit.app](https://tucurui-qualidade-agua.streamlit.app/)
 
 ## App de monitoramento (Streamlit)
 
