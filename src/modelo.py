@@ -50,8 +50,8 @@ REFERENCIAS = {
 PONTOS = {"M1": "M1 · barragem", "M3": "M3 · calha central", "M5": "M5 · montante"}
 
 GRUPOS = {
-    "Grupo 1": "M1 e M3 · 2004–2007",
-    "Grupo 2": "M1 e M3 · 2008–2010",
+    "Grupo 1": "M1 2004–2007 e M3 2004–2006",
+    "Grupo 2": "M1 2008–2010 e M3 2007–2010",
     "Grupo 3": "M5 · entrada do reservatório",
 }
 

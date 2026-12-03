@@ -1,10 +1,11 @@
 """
 Monitoramento da Qualidade da Água · Reservatório da UHE Tucuruí (PA)
 
-App em Streamlit com três abas:
-  1. Dissertação interativa (ACP e agrupamento, 2004–2010)
-  2. Reservatório hoje (dados diários de operação do ONS)
-  3. Classificar nova amostra (modelo da dissertação aplicado a coletas novas)
+App em Streamlit com quatro abas:
+  1. Qualquer corpo hídrico (modo genérico: CSV próprio + CONAMA 357/2005)
+  2. Dissertação interativa (ACP e agrupamento, 2004–2010)
+  3. Reservatório hoje (dados diários de operação do ONS)
+  4. Classificar nova amostra (modelo da dissertação aplicado a coletas novas)
 
 Executar:  streamlit run app.py
 """
@@ -18,14 +19,14 @@ import plotly.graph_objects as go
 import streamlit as st
 from scipy.cluster.hierarchy import dendrogram, set_link_color_palette
 
-from src import ons
+from src import aba_generica, ons
 from src.modelo import (CORES_GRUPO, CORES_PONTO, GRUPOS, NOMES, PARAMETROS,
                         PARAMETROS_CLASSIFICADOR, PONTOS, REFERENCIAS, UNIDADES, acp,
                         agrupar, carregar_dados, carregar_escala, checar_referencias,
                         medias_reais, perfil_grupos, treinar_classificador,
                         validacao_cruzada)
 
-st.set_page_config(page_title="Qualidade da Água · Tucuruí", page_icon="💧", layout="wide")
+st.set_page_config(page_title="Qualidade da Água · Análise Multivariada", page_icon="💧", layout="wide")
 
 
 # =========================================================================== modelo (cache)
@@ -163,14 +164,20 @@ def fig_nova_amostra(z_nova: np.ndarray, grupo_previsto: str) -> go.Figure:
 
 # =========================================================================== cabeçalho
 
-st.title("💧 Qualidade da Água · Reservatório da UHE Tucuruí (PA)")
-st.caption("Análise multivariada da dissertação de mestrado de **Waldinei Lameira Rosa** "
-           "(PPGCMA/UFPA, 2016), transformada em ferramenta de monitoramento · "
+st.title("💧 Qualidade da Água · Análise Multivariada")
+st.caption("Método da dissertação de mestrado de **Waldinei Lameira Rosa** (PPGCMA/UFPA, 2016), "
+           "validado no reservatório da UHE Tucuruí (PA) e aplicável a qualquer corpo hídrico · "
            "[GitHub](https://github.com/waldineilameira-lab) · "
            "[LinkedIn](https://www.linkedin.com/in/waldineilameira)")
 
-aba1, aba2, aba3 = st.tabs(["📊 Dissertação interativa", "🌊 Reservatório hoje (ONS)",
-                            "🧪 Classificar nova amostra"])
+aba0, aba1, aba2, aba3 = st.tabs(["🌐 Qualquer corpo hídrico", "📊 Dissertação Tucuruí",
+                                  "🌊 Reservatório hoje (ONS)", "🧪 Classificar nova amostra"])
+
+
+# =========================================================================== aba 0
+
+with aba0:
+    aba_generica.renderizar()
 
 
 # =========================================================================== aba 1
@@ -212,9 +219,9 @@ with aba1:
     st.subheader("O que caracteriza cada grupo")
     st.plotly_chart(fig_perfil())
     st.markdown(
-        "- **Grupo 1 · M1 e M3, 2004–2007:** Fe³⁺, potencial redox e nitrato mais altos; "
+        "- **Grupo 1 · M1 2004–2007 e M3 2004–2006:** Fe³⁺, potencial redox e nitrato mais altos; "
         "fosfato e fósforo baixos.\n"
-        "- **Grupo 2 · M1 e M3, 2008–2010:** **fosfato mais alto e oxigênio dissolvido mais "
+        "- **Grupo 2 · M1 2008–2010 e M3 2007–2010:** **fosfato mais alto e oxigênio dissolvido mais "
         "baixo**, sinal de alerta para eutrofização.\n"
         "- **Grupo 3 · M5, todos os anos:** a entrada do reservatório concentra sólidos, "
         "turbidez e fósforo total."
@@ -342,7 +349,7 @@ with aba3:
     st.markdown(
         "Digite os resultados de uma **nova coleta**. O modelo da dissertação compara a amostra "
         "com o perfil de cada grupo e indica com qual ela mais se parece. Se ela se parecer com "
-        "o **Grupo 2 (2008–2010)**, é um sinal de alerta para eutrofização."
+        "o **Grupo 2 (a partir de 2007–2008)**, é um sinal de alerta para eutrofização."
     )
     st.caption(f"Modelo: centroide mais próximo em {len(PARAMETROS_CLASSIFICADOR)} parâmetros "
                f"autoescalados · acerto em validação cruzada (leave-one-out): "

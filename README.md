@@ -12,15 +12,41 @@ Reprodução em Python da minha dissertação de mestrado em Ciências e Meio Am
 
 ## App de monitoramento (Streamlit)
 
-O projeto inclui um app com três abas:
+O projeto inclui um app com quatro abas:
 
 | Aba | O que faz | Dados |
 |---|---|---|
+| 🌐 **Qualquer corpo hídrico** | Recebe um CSV de monitoramento de qualquer rio, reservatório, estuário ou mar, faz a ACP e o agrupamento de Ward, descreve cada grupo e compara os valores com a CONAMA 357/2005 (água doce, salobra ou salina) | CSV do usuário, ou um dos exemplos |
 | 📊 **Dissertação interativa** | Biplot, scree plot, correlações, dendrograma e perfil dos grupos, com filtros por ano e ponto | Eletronorte, 2004–2010 |
 | 🌊 **Reservatório hoje** | Nível, volume útil e vazões diárias da UHE Tucuruí, com variação em 7 dias | ONS, atualizado 3× ao dia |
 | 🧪 **Classificar nova amostra** | Recebe os valores de uma coleta nova (ou um CSV com várias) e indica a qual grupo da dissertação ela se parece, com alerta de eutrofização e comparação com a CONAMA 357/2005 | Modelo treinado nos dados da dissertação |
 
 O classificador usa o centroide mais próximo em 8 parâmetros e acerta **18 de 21 amostras (86%)** em validação cruzada *leave-one-out*.
+
+## Modo genérico: qualquer corpo hídrico
+
+A aba **🌐 Qualquer corpo hídrico** aplica o método da dissertação a outros dados, sem mexer no código:
+
+1. **Dados:** envie um CSV com uma amostra por linha e um parâmetro por coluna. O app aceita separador `,` ou `;` e decimal `.` ou `,` (formato do Excel em português).
+2. **Configuração:** escolha os parâmetros, a coluna que identifica a amostra (ponto, data) e o que fazer com valores vazios.
+3. **Resultado:** ACP pela matriz de correlação, componentes pelo critério de Kaiser, agrupamento de Ward com número de grupos sugerido pelo maior salto do dendrograma (ajustável), perfil e descrição automática de cada grupo. As amostras com grupo e escores podem ser baixadas em CSV.
+4. **CONAMA 357/2005:** escolha água doce (classes 1 a 3), salobra ou salina (classes 1 e 2). O app reconhece pelo nome da coluna o parâmetro e a unidade (por exemplo `OD (mg/L)`, `Cobre (µg/L)`), converte µg/L e mg/L, usa o limite de fósforo conforme o ambiente (lêntico, intermediário ou lótico) e o de nitrogênio amoniacal conforme o pH, quando a coluna de pH existe.
+
+Exemplos que já vêm no app:
+
+| Exemplo | Para que serve |
+|---|---|
+| Tucuruí, 14 parâmetros | Mostra que o modo genérico **reproduz exatamente** a dissertação (mesmos autovalores e mesmos 3 grupos) |
+| Tucuruí em unidades reais, 8 parâmetros | Testar a comparação com a CONAMA em água doce |
+| Estuário **SIMULADO** ([`data/exemplos/estuario_SIMULADO.csv`](data/exemplos/estuario_SIMULADO.csv)) | Testar água salobra e salina. **Dados inventados** por [`scripts/gerar_exemplo_simulado.py`](scripts/gerar_exemplo_simulado.py), não representam nenhum lugar real |
+
+![Biplot do estuário simulado](docs/img/generico/03_biplot_estuario_simulado.png)
+
+No exemplo simulado (rio → canal com esgoto → estuário → costa), o método separa os quatro ambientes só pelos parâmetros, e o canal aparece com mais nutrientes e coliformes e menos oxigênio.
+
+**Cuidados:** a comparação com a CONAMA é uma triagem. O enquadramento oficial é definido pelo órgão gestor, e alguns limites têm regras próprias (coliformes valem para 80% de pelo menos 6 amostras no ano; em água salina o pH também não deve variar mais de 0,2 em relação ao natural). Com poucas amostras, os resultados são exploratórios.
+
+Os gráficos da apresentação do modo genérico ficam em [`docs/img/generico/`](docs/img/generico/) e são recriados por `python scripts/figuras_apresentacao.py`.
 
 ---
 
@@ -77,8 +103,8 @@ Os dados brutos originais foram perdidos; os arquivos acima foram reconstruídos
 
 | Grupo | Amostras | O que caracteriza |
 |---|---|---|
-| **Grupo 1** | M1 e M3 · 2004–2007 | Fe³⁺, potencial redox e nitrato mais altos; fosfato e fósforo baixos |
-| **Grupo 2** | M1 e M3 · 2008–2010 | **Fosfato mais alto** e **oxigênio dissolvido mais baixo**, temperatura acima da média |
+| **Grupo 1** | M1 2004–2007 · M3 2004–2006 | Fe³⁺, potencial redox e nitrato mais altos; fosfato e fósforo baixos |
+| **Grupo 2** | M1 2008–2010 · M3 2007–2010 | **Fosfato mais alto** e **oxigênio dissolvido mais baixo**, temperatura acima da média |
 | **Grupo 3** | M5 · todos os anos | Sólidos, turbidez, fósforo total, OD e pigmentação altos; temperatura e nitrato baixos |
 
 ![Perfil dos grupos](docs/img/05_perfil_grupos.png)
@@ -86,7 +112,7 @@ Os dados brutos originais foram perdidos; os arquivos acima foram reconstruídos
 ### Interpretação
 
 - **Separação espacial:** o ponto M5, na entrada do reservatório, forma um grupo próprio em todos os anos. Ele recebe diretamente a carga de sólidos e nutrientes trazida pelo rio.
-- **Mudança temporal:** nos pontos M1 e M3 há uma quebra clara a partir de **2008**. A combinação de mais fosfato e menos oxigênio dissolvido é um sinal de alerta para **eutrofização**, já que o fósforo é o principal nutriente limitante em corpos d'água.
+- **Mudança temporal:** nos pontos M1 e M3 há uma quebra clara a partir de **2007–2008** (2007 no M3, 2008 no M1). A combinação de mais fosfato e menos oxigênio dissolvido é um sinal de alerta para **eutrofização**, já que o fósforo é o principal nutriente limitante em corpos d'água.
 - **Aplicação:** técnicas multivariadas resumem 14 parâmetros em poucos eixos e grupos, o que apoia a gestão da qualidade da água e a priorização do monitoramento em reservatórios hidrelétricos.
 
 ### Correlações entre parâmetros
@@ -129,15 +155,21 @@ python src/analise.py         # recria os gráficos estáticos em docs/img/
 ## Estrutura
 
 ```
-├── app.py                         # app Streamlit (3 abas)
+├── app.py                         # app Streamlit (4 abas)
 ├── data/
 │   ├── tucurui_autoescalado.csv   # matriz 21 × 14 autoescalada
 │   ├── parametros_escala.json     # média e desvio originais (8 parâmetros)
-│   └── tucurui_medias_reconstruidas.csv
+│   ├── tucurui_medias_reconstruidas.csv
+│   └── exemplos/estuario_SIMULADO.csv  # dados inventados, só para demonstração
 ├── src/
 │   ├── modelo.py                  # ACP, agrupamento de Ward, classificador
 │   ├── ons.py                     # leitura dos dados diários do ONS
-│   └── analise.py                 # gera os gráficos estáticos do README
+│   ├── analise.py                 # gera os gráficos estáticos do README
+│   ├── generico.py                # modo genérico: leitura de CSV, ACP, Ward, CONAMA 357
+│   └── aba_generica.py            # tela da aba "Qualquer corpo hídrico"
+├── scripts/
+│   ├── gerar_exemplo_simulado.py  # cria o exemplo de estuário SIMULADO
+│   └── figuras_apresentacao.py    # gráficos do modo genérico (docs/img/generico/)
 ├── docs/
 │   ├── img/                       # gráficos gerados
 │   └── resultados/                # autovalores, loadings, escores e grupos, correlações
