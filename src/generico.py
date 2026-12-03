@@ -507,3 +507,187 @@ def exemplo_tucurui_unidades() -> pd.DataFrame:
     return df.rename(columns={"T": "Temperatura (°C)", "pH": "pH", "CE": "Condutividade (µS/cm)",
                               "NH4": "NH4 (µg/L)", "PO4": "PO4 (µg/L)", "P": "P total (µg/L)",
                               "STS": "STS (mg/L)", "Turb": "Turbidez (UNT)"})
+
+
+# =========================================================================== indicadores para o gestor
+#
+# Traduz a análise em números que um gestor lê sem conhecer estatística.
+# O semáforo usa a % de amostras com pelo menos um parâmetro fora do limite:
+#   até 10% → Adequado · até 30% → Atenção · acima de 30% → Crítico.
+# Os cortes são um critério de triagem deste sistema (ajustáveis), não da CONAMA.
+
+SEMAFORO = [(10.0, "Adequado", "#1a7f37"), (30.0, "Atenção", "#b25e00"),
+            (float("inf"), "Crítico", "#c62828")]
+
+NOMES_LOCAL = {"ponto", "estacao", "local", "localidade", "ponto de coleta", "estacao de coleta"}
+NOMES_TEMPO = {"ano", "data", "campanha", "mes", "periodo", "data da coleta", "data coleta"}
+
+
+def status_semaforo(pct: float) -> tuple[str, str]:
+    for limite, nome, cor in SEMAFORO:
+        if pct <= limite:
+            return nome, cor
+    return SEMAFORO[-1][1], SEMAFORO[-1][2]
+
+
+def sugerir_coluna(df: pd.DataFrame, nomes: set[str]) -> str | None:
+    for c in df.columns:
+        if _normalizar(c) in nomes and df[c].nunique(dropna=True) > 1:
+            return c
+    return None
+
+
+def nome_curto(coluna: str, mapeamento: dict | None = None) -> str:
+    """Nome do parâmetro em linguagem simples (nome CONAMA ou coluna sem unidade)."""
+    if mapeamento and coluna in mapeamento and mapeamento[coluna][0]:
+        return PARAMETROS_CONAMA[mapeamento[coluna][0]]["nome"]
+    return re.sub(r"\s*[\(\[].*?[\)\]]", "", str(coluna)).strip()
+
+
+def _lista(itens: list[str]) -> str:
+    itens = [i for i in itens if i]
+    if len(itens) <= 1:
+        return "".join(itens)
+    return ", ".join(itens[:-1]) + " e " + itens[-1]
+
+
+@dataclass
+class Indicadores:
+    n_amostras: int
+    n_parametros: int
+    n_comparados: int                  # parâmetros com limite na classe escolhida
+    conformidade: float | None         # % de amostras sem nenhum parâmetro fora
+    n_parametros_fora: int
+    criticos: pd.DataFrame             # parâmetro, % fora, nº de amostras fora
+    por_local: pd.DataFrame | None     # local, amostras, % não conforme, status, principal problema
+    tendencia: dict | None             # períodos comparados e variação da conformidade
+    perfis: pd.DataFrame               # grupo, amostras, onde, % não conforme, status, características
+    fator_principal: dict              # % explicado e parâmetros que mais pesam
+    coluna_local: str | None
+    coluna_tempo: str | None
+
+
+def indicadores(r: ResultadoGenerico, mapeamento: dict[str, tuple[str, str]], ambiente: str,
+                classe: int, *, tipo_fosforo: str = "lentico", coluna_ph: str | None = None,
+                coluna_local: str | None = None, coluna_tempo: str | None = None) -> Indicadores:
+    """Indicadores de gestão a partir da análise e da comparação com a CONAMA 357."""
+    dados = r.dados
+    coluna_local = coluna_local or sugerir_coluna(dados, NOMES_LOCAL)
+    coluna_tempo = coluna_tempo or sugerir_coluna(dados, NOMES_TEMPO)
+
+    # matriz amostra × parâmetro: True = fora do limite
+    violacoes = pd.DataFrame(index=dados.index)
+    for coluna, (param, unidade) in mapeamento.items():
+        if not param or coluna not in dados.columns:
+            continue
+        fator = CONVERSOES.get(PARAMETROS_CONAMA[param]["unidade"], {}).get(unidade, 1.0)
+        valores = pd.to_numeric(dados[coluna], errors="coerce") * fator
+        ph = (pd.to_numeric(dados[coluna_ph], errors="coerce") if coluna_ph in dados.columns
+              else pd.Series(np.nan, index=dados.index))
+        lims = [limite_para(ambiente, classe, param, tipo_fosforo=tipo_fosforo, ph=p) for p in ph]
+        if all(lm == (None, None) for lm in lims):
+            continue
+        mn = pd.Series([lm[0] for lm in lims], index=dados.index, dtype=float)
+        mx = pd.Series([lm[1] for lm in lims], index=dados.index, dtype=float)
+        violacoes[nome_curto(coluna, mapeamento)] = ((valores < mn) | (valores > mx)) & valores.notna()
+
+    n = len(dados)
+    tem_limites = violacoes.shape[1] > 0
+    nao_conforme = violacoes.any(axis=1) if tem_limites else pd.Series(False, index=dados.index)
+
+    criticos = pd.DataFrame(columns=["Parâmetro", "% fora", "Amostras fora"])
+    if tem_limites:
+        soma = violacoes.sum()
+        criticos = (pd.DataFrame({"Parâmetro": soma.index, "Amostras fora": soma.values.astype(int),
+                                  "% fora": (100 * soma.values / n).round(1)})
+                    .query("`Amostras fora` > 0").sort_values("% fora", ascending=False)
+                    .reset_index(drop=True))[["Parâmetro", "% fora", "Amostras fora"]]
+
+    def _resumo_bloco(idx) -> tuple[float, str]:
+        pct = 100 * nao_conforme.loc[idx].mean() if tem_limites else 0.0
+        principal = ""
+        if tem_limites and violacoes.loc[idx].values.any():
+            principal = violacoes.loc[idx].sum().idxmax()
+        return round(float(pct), 1), principal
+
+    por_local = None
+    if coluna_local:
+        linhas = []
+        for local, idx in dados.groupby(coluna_local, sort=True).groups.items():
+            pct, principal = _resumo_bloco(idx)
+            linhas.append({"Local": str(local), "Amostras": len(idx), "% não conforme": pct,
+                           "Situação": status_semaforo(pct)[0],
+                           "Principal problema": principal or "—"})
+        por_local = (pd.DataFrame(linhas).sort_values("% não conforme", ascending=False)
+                     .reset_index(drop=True))
+
+    tendencia = None
+    if coluna_tempo and tem_limites:
+        periodos = sorted(dados[coluna_tempo].dropna().unique(), key=str)
+        if len(periodos) >= 2:
+            meio = len(periodos) // 2
+            antes, depois = periodos[:meio], periodos[meio:]
+            ca = 100 - 100 * nao_conforme[dados[coluna_tempo].isin(antes)].mean()
+            cd = 100 - 100 * nao_conforme[dados[coluna_tempo].isin(depois)].mean()
+            delta = cd - ca
+            direcao = "melhorou" if delta > 5 else "piorou" if delta < -5 else "estável"
+            tendencia = {"antes": f"{antes[0]} a {antes[-1]}" if len(antes) > 1 else str(antes[0]),
+                         "depois": f"{depois[0]} a {depois[-1]}" if len(depois) > 1 else str(depois[0]),
+                         "conformidade_antes": round(float(ca), 1),
+                         "conformidade_depois": round(float(cd), 1),
+                         "variacao": round(float(delta), 1), "direcao": direcao}
+
+    perfil = r.perfil
+    linhas = []
+    for grupo in sorted(r.grupos.unique()):
+        idx = r.grupos.index[r.grupos == grupo]
+        pct, _ = _resumo_bloco(idx)
+        col = perfil[grupo]
+        altos = [nome_curto(p, mapeamento) for p in col[col > 0.5].sort_values(ascending=False).index[:3]]
+        baixos = [nome_curto(p, mapeamento) for p in col[col < -0.5].sort_values().index[:3]]
+        partes = ([f"mais {_lista(altos)}"] if altos else []) + ([f"menos {_lista(baixos)}"] if baixos else [])
+        onde = ""
+        if coluna_local:
+            contagem = dados.loc[idx, coluna_local].astype(str).value_counts()
+            onde = _lista(list(contagem.index[:3]))
+        linhas.append({"Perfil": grupo, "Amostras": len(idx), "Onde": onde,
+                       "% não conforme": pct, "Situação": status_semaforo(pct)[0],
+                       "Características": "; ".join(partes) or "perto da média geral"})
+    perfis = pd.DataFrame(linhas)
+
+    cargas = r.acp.cargas(1).iloc[:, 0]
+    principais = cargas.abs().sort_values(ascending=False).index[:3]
+    fator = {"variancia": round(float(r.acp.variancia[0]), 1),
+             "parametros": [nome_curto(p, mapeamento) for p in principais]}
+
+    return Indicadores(n_amostras=n, n_parametros=len(r.parametros),
+                       n_comparados=violacoes.shape[1],
+                       conformidade=round(float(100 - 100 * nao_conforme.mean()), 1) if tem_limites else None,
+                       n_parametros_fora=len(criticos), criticos=criticos, por_local=por_local,
+                       tendencia=tendencia, perfis=perfis, fator_principal=fator,
+                       coluna_local=coluna_local, coluna_tempo=coluna_tempo)
+
+
+def frases_gestor(ind: Indicadores) -> list[str]:
+    """Três a cinco frases curtas com a leitura dos indicadores."""
+    frases = []
+    if ind.conformidade is not None:
+        frases.append(f"{ind.conformidade:.0f}% das amostras atendem a todos os limites comparados "
+                      f"({ind.n_comparados} parâmetros com limite na classe escolhida).")
+    if len(ind.criticos):
+        top = ind.criticos.head(3)
+        frases.append("Parâmetros que mais saem do limite: " + _lista(
+            [f"{p} ({v:.0f}% das amostras)" for p, v in zip(top["Parâmetro"], top["% fora"])]) + ".")
+    if ind.por_local is not None and len(ind.por_local):
+        pior = ind.por_local.iloc[0]
+        if pior["% não conforme"] > 0:
+            frases.append(f"Local mais crítico: {pior['Local']}, com {pior['% não conforme']:.0f}% das "
+                          f"amostras fora do limite, principalmente em {pior['Principal problema']}.")
+    if ind.tendencia:
+        t = ind.tendencia
+        frases.append(f"Conformidade {t['direcao']}: {t['conformidade_antes']:.0f}% em {t['antes']} "
+                      f"e {t['conformidade_depois']:.0f}% em {t['depois']}.")
+    f = ind.fator_principal
+    frases.append(f"O principal fator de variação da qualidade ({f['variancia']:.0f}% da variação) "
+                  f"envolve {_lista(f['parametros'])}.")
+    return frases

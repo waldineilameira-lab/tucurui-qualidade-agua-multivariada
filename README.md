@@ -16,7 +16,7 @@ O projeto inclui um app com quatro abas:
 
 | Aba | O que faz | Dados |
 |---|---|---|
-| 🌐 **Qualquer corpo hídrico** | Recebe um CSV de monitoramento de qualquer rio, reservatório, estuário ou mar, faz a ACP e o agrupamento de Ward, descreve cada grupo e compara os valores com a CONAMA 357/2005 (água doce, salobra ou salina) | CSV do usuário, ou um dos exemplos |
+| 🌐 **Qualquer corpo hídrico** | Recebe um CSV de monitoramento de qualquer rio, reservatório, estuário ou mar e entrega um **painel de indicadores para o gestor** (conformidade com a CONAMA 357/2005, local mais crítico, tendência e perfis de qualidade), com a ACP e o agrupamento de Ward como detalhes técnicos | CSV do usuário, ou um dos exemplos |
 | 📊 **Dissertação interativa** | Biplot, scree plot, correlações, dendrograma e perfil dos grupos, com filtros por ano e ponto | Eletronorte, 2004–2010 |
 | 🌊 **Reservatório hoje** | Nível, volume útil e vazões diárias da UHE Tucuruí, com variação em 7 dias | ONS, atualizado 3× ao dia |
 | 🧪 **Classificar nova amostra** | Recebe os valores de uma coleta nova (ou um CSV com várias) e indica a qual grupo da dissertação ela se parece, com alerta de eutrofização e comparação com a CONAMA 357/2005 | Modelo treinado nos dados da dissertação |
@@ -31,6 +31,9 @@ A aba **🌐 Qualquer corpo hídrico** aplica o método da dissertação a outro
 2. **Configuração:** escolha os parâmetros, a coluna que identifica a amostra (ponto, data) e o que fazer com valores vazios.
 3. **Resultado:** ACP pela matriz de correlação, componentes pelo critério de Kaiser, agrupamento de Ward com número de grupos sugerido pelo maior salto do dendrograma (ajustável), perfil e descrição automática de cada grupo. As amostras com grupo e escores podem ser baixadas em CSV.
 4. **CONAMA 357/2005:** escolha água doce (classes 1 a 3), salobra ou salina (classes 1 e 2). O app reconhece pelo nome da coluna o parâmetro e a unidade (por exemplo `OD (mg/L)`, `Cobre (µg/L)`), converte µg/L e mg/L, usa o limite de fósforo conforme o ambiente (lêntico, intermediário ou lótico) e o de nitrogênio amoniacal conforme o pH, quando a coluna de pH existe.
+5. **Painel do gestor:** o resultado aparece primeiro como indicadores, sem exigir conhecimento de estatística. São eles: **conformidade geral** (% de amostras que atendem a todos os limites), **parâmetros com problema**, **local mais crítico** (com semáforo Adequado / Atenção / Crítico), **tendência** (primeira metade do período × segunda metade), **perfis de qualidade** (os grupos da análise, descritos em palavras) e uma **leitura rápida** em frases. A ACP, o dendrograma e a tabela completa da CONAMA ficam em "Detalhes técnicos".
+
+   O semáforo usa a % de amostras com algum parâmetro fora do limite: até 10% = Adequado, até 30% = Atenção, acima de 30% = Crítico. É um critério de triagem deste sistema, ajustável em `SEMAFORO` (`src/generico.py`), e não faz parte da CONAMA.
 
 Exemplos que já vêm no app:
 

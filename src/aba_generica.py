@@ -203,7 +203,7 @@ def renderizar() -> None:
     try:
         previa = g.analisar(df, parametros, rotulo=rotulo, faltantes=faltantes)
         maximo = int(min(8, len(previa.z) - 1))
-        k = st.slider("Número de grupos", 2, maximo, int(min(previa.n_sugerido, maximo)),
+        k = st.slider("Número de perfis de qualidade (grupos)", 2, maximo, int(min(previa.n_sugerido, maximo)),
                       key=f"k_{chave}",
                       help="Valor inicial = maior salto de distância no dendrograma. "
                            "Ajuste conforme o conhecimento do local.")
@@ -214,57 +214,13 @@ def renderizar() -> None:
     for aviso in r.removidas:
         st.warning(aviso)
 
-    # ------------------------------------------------------------------ resultados
-    st.subheader("2 · Resultado")
-    n_k = max(r.acp.n_kaiser, 1)
-    m = st.columns(4)
-    m[0].metric("Amostras", len(r.z))
-    m[1].metric("Parâmetros", len(r.parametros))
-    m[2].metric("Variância explicada", f"{r.acp.variancia[:n_k].sum():.1f}%",
-                f"{n_k} componente(s) · Kaiser", delta_color="off")
-    m[3].metric("Grupos", r.n_grupos, f"sugerido: {r.n_sugerido}", delta_color="off")
-
-    cor = r.grupos if cor_por == "Grupo" else r.dados[cor_por]
-    st.plotly_chart(fig_biplot(r, cor, cor_por))
-    st.caption("Cada ponto é uma amostra; amostras próximas têm qualidade da água parecida. "
-               "As setas mostram para onde cada parâmetro aumenta.")
-
-    d1, d2 = st.columns(2)
-    with d1:
-        st.markdown("**Quanto cada componente explica**")
-        st.plotly_chart(fig_scree(r))
-    with d2:
-        st.markdown("**O que cada componente representa** (cargas ≥ 0,6 em módulo)")
-        st.dataframe(g.resumo_componentes(r), hide_index=True)
-
-    st.markdown("**Agrupamento hierárquico (Ward)**")
-    st.plotly_chart(fig_dendrograma(r))
-
-    st.markdown("**O que caracteriza cada grupo** (média padronizada: azul = abaixo da média "
-                "geral, vermelho = acima)")
-    st.plotly_chart(fig_perfil(r))
-    descricoes = g.descrever_grupos(r)
-    tabela_grupos = pd.DataFrame({"Grupo": r.grupos, "Amostra": r.rotulos})
-    for grupo, frase in descricoes.items():
-        membros = tabela_grupos.loc[tabela_grupos["Grupo"] == grupo, "Amostra"].tolist()
-        lista = ", ".join(membros[:8]) + (f" e mais {len(membros) - 8}" if len(membros) > 8 else "")
-        st.markdown(f"- **{grupo}** · {frase}  \n  <small>{lista}</small>",
-                    unsafe_allow_html=True)
-
-    saida = r.dados.copy()
-    saida.insert(0, "grupo", r.grupos)
-    for i in range(min(n_k, r.acp.escores.shape[1])):
-        saida[f"CP{i + 1}"] = r.acp.escores[:, i].round(3)
-    st.download_button("Baixar amostras com grupo e escores (CSV)",
-                       saida.to_csv(index=False).encode("utf-8"),
-                       file_name="resultado_analise.csv", mime="text/csv")
-
-    # ------------------------------------------------------------------ CONAMA
-    st.subheader("3 · Comparar com a CONAMA 357/2005")
+    # ------------------------------------------------------------------ CONAMA (configuração)
+    st.subheader("2 · Legislação de referência")
     e1, e2, e3 = st.columns(3)
     ambiente = e1.selectbox("Tipo de água", list(g.AMBIENTES), format_func=g.AMBIENTES.get,
                             index=1 if origem == "estuario" else 0, key=f"amb_{chave}")
-    classe = e2.selectbox("Classe", g.CLASSES[ambiente], index=0 if ambiente != "doce" else 1,
+    classe = e2.selectbox("Classe (CONAMA 357/2005)", g.CLASSES[ambiente],
+                          index=0 if ambiente != "doce" else 1,
                           format_func=lambda c: f"Classe {c}", key=f"cla_{chave}_{ambiente}")
     tipo_p = "lentico"
     if ambiente == "doce":
@@ -278,46 +234,132 @@ def renderizar() -> None:
         p = g.sugerir_conama(c)
         linhas.append({"Coluna": c, "Parâmetro CONAMA": nomes_param[p] if p else SEM_CONAMA,
                        "Unidade dos dados": g.sugerir_unidade(c, p)})
-    st.markdown("Confira a qual parâmetro da resolução cada coluna corresponde e em que "
-                "unidade ela está. O app converte µg/L ↔ mg/L.")
-    mapa_tab = st.data_editor(
-        pd.DataFrame(linhas), hide_index=True, key=f"map_{chave}",
-        disabled=["Coluna"],
-        column_config={
-            "Parâmetro CONAMA": st.column_config.SelectboxColumn(
-                options=[SEM_CONAMA] + list(nomes_param.values()), required=True),
-            "Unidade dos dados": st.column_config.SelectboxColumn(options=UNIDADES_OPCOES),
-        })
+    with st.expander("Conferir como cada coluna foi reconhecida", expanded=origem is None):
+        st.markdown("O sistema reconhece o parâmetro e a unidade pelo nome da coluna. "
+                    "Corrija se precisar; µg/L e mg/L são convertidos automaticamente.")
+        mapa_tab = st.data_editor(
+            pd.DataFrame(linhas), hide_index=True, key=f"map_{chave}", disabled=["Coluna"],
+            column_config={
+                "Parâmetro CONAMA": st.column_config.SelectboxColumn(
+                    options=[SEM_CONAMA] + list(nomes_param.values()), required=True),
+                "Unidade dos dados": st.column_config.SelectboxColumn(options=UNIDADES_OPCOES),
+            })
     mapeamento = {lin["Coluna"]: (inverso.get(lin["Parâmetro CONAMA"]),
                                   lin["Unidade dos dados"] or "")
                   for _, lin in mapa_tab.iterrows() if lin["Parâmetro CONAMA"] != SEM_CONAMA}
-    coluna_ph = next((c for c, (p, _) in mapeamento.items() if p == "pH"), None)
-
-    if not mapeamento:
-        st.info("Nenhuma coluna associada a um parâmetro da CONAMA.")
-        return
     if origem == "tucurui":
-        st.info("Os dados deste exemplo estão autoescalados (sem unidade): a comparação com a "
-                "CONAMA não faz sentido aqui. Use o exemplo 2.")
-        return
+        mapeamento = {}  # dados autoescalados: não há unidade para comparar com a lei
+    coluna_ph = next((c for c, (p_, _) in mapeamento.items() if p_ == "pH"), None)
 
-    resumo, fora = g.checar_conama(r.dados, mapeamento, ambiente, classe,
-                                   tipo_fosforo=tipo_p, coluna_ph=coluna_ph, rotulos=r.rotulos)
-    n_fora = int(pd.to_numeric(resumo["Fora do limite"], errors="coerce").fillna(0).gt(0).sum())
-    titulo = f"{g.AMBIENTES[ambiente]} · Classe {classe}"
-    if n_fora:
-        st.error(f"**{titulo}:** {n_fora} parâmetro(s) com amostras fora do limite.")
+    # ------------------------------------------------------------------ painel do gestor
+    ind = g.indicadores(r, mapeamento, ambiente, classe, tipo_fosforo=tipo_p, coluna_ph=coluna_ph)
+    st.subheader("3 · Painel do gestor")
+    st.caption(f"{g.AMBIENTES[ambiente]} · Classe {classe} · {ind.n_amostras} amostras · "
+               f"{ind.n_parametros} parâmetros analisados")
+    if origem == "tucurui":
+        st.info("Este exemplo está autoescalado (sem unidades), então não há comparação com a "
+                "CONAMA. Para ver o painel completo, use o exemplo 2 ou 3.")
+
+    kpi = st.columns(4)
+    if ind.conformidade is not None:
+        kpi[0].metric("Conformidade geral", f"{ind.conformidade:.0f}%",
+                    help="% de amostras que atendem a todos os limites comparados")
+        kpi[1].metric("Parâmetros com problema", f"{ind.n_parametros_fora} de {ind.n_comparados}",
+                    help="Parâmetros com ao menos uma amostra fora do limite")
     else:
-        st.success(f"**{titulo}:** nenhuma amostra fora dos limites nos parâmetros comparados.")
-    if ambiente == "doce" and "NAmon" in [p for p, _ in mapeamento.values()] and not coluna_ph:
-        st.caption("Sem coluna de pH: o nitrogênio amoniacal foi comparado com o limite "
-                   "para pH ≤ 7,5.")
+        kpi[0].metric("Conformidade geral", "—")
+        kpi[1].metric("Parâmetros com problema", "—")
+    if ind.por_local is not None and len(ind.por_local) and ind.conformidade is not None:
+        pior = ind.por_local.iloc[0]
+        kpi[2].metric("Local mais crítico", str(pior["Local"]),
+                    f"{pior['% não conforme']:.0f}% fora do limite", delta_color="inverse")
+    else:
+        kpi[2].metric("Local mais crítico", "—")
+    if ind.tendencia:
+        t = ind.tendencia
+        kpi[3].metric("Tendência", t["direcao"].capitalize(),
+                    f"{t['variacao']:+.0f} p.p. ({t['antes']} → {t['depois']})")
+    else:
+        kpi[3].metric("Tendência", "—")
 
-    st.dataframe(resumo.astype({"Fora do limite": "Int64"}), hide_index=True)
-    if len(fora):
-        with st.expander(f"Amostras fora do limite ({len(fora)})"):
-            st.dataframe(fora, hide_index=True)
-            st.download_button("Baixar lista (CSV)", fora.to_csv(index=False).encode("utf-8"),
-                               file_name="fora_do_limite_conama.csv", mime="text/csv")
-    for nota in g.NOTAS_CONAMA:
-        st.caption(nota)
+    st.markdown("**Leitura rápida**")
+    for frase in g.frases_gestor(ind):
+        st.markdown(f"- {frase}")
+
+    c1, c2 = st.columns(2)
+    with c1:
+        if ind.por_local is not None and ind.conformidade is not None:
+            st.markdown("**Situação por local**")
+            cores = {nome: cor for _, nome, cor in g.SEMAFORO}
+            st.dataframe(ind.por_local.style.map(
+                lambda v: f"color: {cores.get(v, 'inherit')}; font-weight: 600"
+                if v in cores else "", subset=["Situação"]), hide_index=True)
+    with c2:
+        if len(ind.criticos):
+            st.markdown("**Parâmetros que mais saem do limite**")
+            fig = px.bar(ind.criticos.sort_values("% fora"), x="% fora", y="Parâmetro",
+                         orientation="h", text="% fora", range_x=[0, 100])
+            fig.update_traces(marker_color=PALETA[1], texttemplate="%{text:.0f}%")
+            fig.update_layout(height=60 + 42 * len(ind.criticos), yaxis_title="",
+                              xaxis_title="% das amostras", margin=dict(t=10, l=10, r=10, b=10))
+            st.plotly_chart(fig)
+
+    st.markdown("**Perfis de qualidade encontrados** (amostras parecidas entre si)")
+    st.dataframe(ind.perfis, hide_index=True)
+    st.caption("Semáforo: até 10% das amostras fora do limite = Adequado; até 30% = Atenção; "
+               "acima de 30% = Crítico. É um critério de triagem deste sistema, ajustável; "
+               "não faz parte da CONAMA.")
+
+    # ------------------------------------------------------------------ detalhes técnicos
+    st.subheader("4 · Detalhes técnicos")
+    with st.expander("ACP, agrupamento e gráficos estatísticos"):
+        n_k = max(r.acp.n_kaiser, 1)
+        m = st.columns(3)
+        m[0].metric("Variância explicada", f"{r.acp.variancia[:n_k].sum():.1f}%",
+                    f"{n_k} componente(s) · Kaiser", delta_color="off")
+        m[1].metric("Grupos", r.n_grupos, f"sugerido: {r.n_sugerido}", delta_color="off")
+        m[2].metric("Amostras usadas", len(r.z))
+
+        cor = r.grupos if cor_por == "Grupo" else r.dados[cor_por]
+        st.plotly_chart(fig_biplot(r, cor, cor_por))
+        st.caption("Cada ponto é uma amostra; amostras próximas têm qualidade da água parecida. "
+                   "As setas mostram para onde cada parâmetro aumenta.")
+        d1, d2 = st.columns(2)
+        with d1:
+            st.markdown("**Quanto cada componente explica**")
+            st.plotly_chart(fig_scree(r))
+        with d2:
+            st.markdown("**O que cada componente representa** (cargas ≥ 0,6 em módulo)")
+            st.dataframe(g.resumo_componentes(r), hide_index=True)
+        st.markdown("**Agrupamento hierárquico (Ward)**")
+        st.plotly_chart(fig_dendrograma(r))
+        st.markdown("**Perfil padronizado de cada grupo**")
+        st.plotly_chart(fig_perfil(r))
+
+    with st.expander("Comparação completa com a CONAMA 357/2005"):
+        if mapeamento:
+            resumo, fora = g.checar_conama(r.dados, mapeamento, ambiente, classe,
+                                           tipo_fosforo=tipo_p, coluna_ph=coluna_ph,
+                                           rotulos=r.rotulos)
+            st.dataframe(resumo.astype({"Fora do limite": "Int64"}), hide_index=True)
+            if len(fora):
+                st.dataframe(fora, hide_index=True)
+                st.download_button("Baixar amostras fora do limite (CSV)",
+                                   fora.to_csv(index=False).encode("utf-8"),
+                                   file_name="fora_do_limite_conama.csv", mime="text/csv")
+            if ambiente == "doce" and "NAmon" in [p_ for p_, _ in mapeamento.values()] \
+                    and not coluna_ph:
+                st.caption("Sem coluna de pH: o nitrogênio amoniacal foi comparado com o "
+                           "limite para pH ≤ 7,5.")
+        else:
+            st.info("Nenhuma coluna associada a um parâmetro da CONAMA.")
+        for nota in g.NOTAS_CONAMA:
+            st.caption(nota)
+
+    saida = r.dados.copy()
+    saida.insert(0, "perfil", r.grupos)
+    for i in range(min(max(r.acp.n_kaiser, 1), r.acp.escores.shape[1])):
+        saida[f"CP{i + 1}"] = r.acp.escores[:, i].round(3)
+    st.download_button("Baixar amostras com perfil e escores (CSV)",
+                       saida.to_csv(index=False).encode("utf-8"),
+                       file_name="resultado_analise.csv", mime="text/csv")
