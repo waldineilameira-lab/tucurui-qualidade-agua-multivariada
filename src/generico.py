@@ -556,11 +556,11 @@ class Indicadores:
     n_amostras: int
     n_parametros: int
     n_comparados: int                  # parâmetros com limite na classe escolhida
-    conformidade: float | None         # % de amostras sem nenhum parâmetro fora
+    pct_fora: float | None             # % de amostras com pelo menos um parâmetro fora do limite
     n_parametros_fora: int
     criticos: pd.DataFrame             # parâmetro, % fora, nº de amostras fora
     por_local: pd.DataFrame | None     # local, amostras, % não conforme, status, principal problema
-    tendencia: dict | None             # períodos comparados e variação da conformidade
+    tendencia: dict | None             # períodos comparados e variação da % fora do limite
     perfis: pd.DataFrame               # grupo, amostras, onde, % não conforme, status, características
     fator_principal: dict              # % explicado e parâmetros que mais pesam
     coluna_local: str | None
@@ -627,14 +627,15 @@ def indicadores(r: ResultadoGenerico, mapeamento: dict[str, tuple[str, str]], am
         if len(periodos) >= 2:
             meio = len(periodos) // 2
             antes, depois = periodos[:meio], periodos[meio:]
-            ca = 100 - 100 * nao_conforme[dados[coluna_tempo].isin(antes)].mean()
-            cd = 100 - 100 * nao_conforme[dados[coluna_tempo].isin(depois)].mean()
-            delta = cd - ca
-            direcao = "melhorou" if delta > 5 else "piorou" if delta < -5 else "estável"
+            # sempre em % de amostras FORA do limite: maior = pior
+            fa = 100 * nao_conforme[dados[coluna_tempo].isin(antes)].mean()
+            fd = 100 * nao_conforme[dados[coluna_tempo].isin(depois)].mean()
+            delta = fd - fa
+            direcao = "piorou" if delta > 5 else "melhorou" if delta < -5 else "estável"
             tendencia = {"antes": f"{antes[0]} a {antes[-1]}" if len(antes) > 1 else str(antes[0]),
                          "depois": f"{depois[0]} a {depois[-1]}" if len(depois) > 1 else str(depois[0]),
-                         "conformidade_antes": round(float(ca), 1),
-                         "conformidade_depois": round(float(cd), 1),
+                         "fora_antes": round(float(fa), 1),
+                         "fora_depois": round(float(fd), 1),
                          "variacao": round(float(delta), 1), "direcao": direcao}
 
     perfil = r.perfil
@@ -662,7 +663,7 @@ def indicadores(r: ResultadoGenerico, mapeamento: dict[str, tuple[str, str]], am
 
     return Indicadores(n_amostras=n, n_parametros=len(r.parametros),
                        n_comparados=violacoes.shape[1],
-                       conformidade=round(float(100 - 100 * nao_conforme.mean()), 1) if tem_limites else None,
+                       pct_fora=round(float(100 * nao_conforme.mean()), 1) if tem_limites else None,
                        n_parametros_fora=len(criticos), criticos=criticos, por_local=por_local,
                        tendencia=tendencia, perfis=perfis, fator_principal=fator,
                        coluna_local=coluna_local, coluna_tempo=coluna_tempo)
@@ -671,8 +672,8 @@ def indicadores(r: ResultadoGenerico, mapeamento: dict[str, tuple[str, str]], am
 def frases_gestor(ind: Indicadores) -> list[str]:
     """Três a cinco frases curtas com a leitura dos indicadores."""
     frases = []
-    if ind.conformidade is not None:
-        frases.append(f"{ind.conformidade:.0f}% das amostras atendem a todos os limites comparados "
+    if ind.pct_fora is not None:
+        frases.append(f"{ind.pct_fora:.0f}% das amostras têm pelo menos um parâmetro fora do limite "
                       f"({ind.n_comparados} parâmetros com limite na classe escolhida).")
     if len(ind.criticos):
         top = ind.criticos.head(3)
@@ -685,8 +686,14 @@ def frases_gestor(ind: Indicadores) -> list[str]:
                           f"amostras fora do limite, principalmente em {pior['Principal problema']}.")
     if ind.tendencia:
         t = ind.tendencia
-        frases.append(f"Conformidade {t['direcao']}: {t['conformidade_antes']:.0f}% em {t['antes']} "
-                      f"e {t['conformidade_depois']:.0f}% em {t['depois']}.")
+        if t["direcao"] == "estável":
+            frases.append(f"Situação estável: {t['fora_antes']:.0f}% das amostras fora do limite em "
+                          f"{t['antes']} e {t['fora_depois']:.0f}% em {t['depois']}.")
+        else:
+            verbo = "subiram" if t["direcao"] == "piorou" else "caíram"
+            frases.append(f"A situação {t['direcao']}: as amostras fora do limite {verbo} de "
+                          f"{t['fora_antes']:.0f}% ({t['antes']}) para {t['fora_depois']:.0f}% "
+                          f"({t['depois']}).")
     f = ind.fator_principal
     frases.append(f"O principal fator de variação da qualidade ({f['variancia']:.0f}% da variação) "
                   f"envolve {_lista(f['parametros'])}.")
