@@ -261,15 +261,16 @@ def renderizar() -> None:
                 "CONAMA. Para ver o painel completo, use o exemplo 2 ou 3.")
 
     kpi = st.columns(4)
-    if ind.conformidade is not None:
-        kpi[0].metric("Conformidade geral", f"{ind.conformidade:.0f}%",
-                    help="% de amostras que atendem a todos os limites comparados")
+    if ind.pct_fora is not None:
+        kpi[0].metric("Amostras fora do limite", f"{ind.pct_fora:.0f}%",
+                    help="% de amostras com pelo menos um parâmetro fora do limite. "
+                         "Em todo o painel, quanto maior a porcentagem, pior.")
         kpi[1].metric("Parâmetros com problema", f"{ind.n_parametros_fora} de {ind.n_comparados}",
                     help="Parâmetros com ao menos uma amostra fora do limite")
     else:
-        kpi[0].metric("Conformidade geral", "—")
+        kpi[0].metric("Amostras fora do limite", "—")
         kpi[1].metric("Parâmetros com problema", "—")
-    if ind.por_local is not None and len(ind.por_local) and ind.conformidade is not None:
+    if ind.por_local is not None and len(ind.por_local) and ind.pct_fora is not None:
         pior = ind.por_local.iloc[0]
         kpi[2].metric("Local mais crítico", str(pior["Local"]),
                     f"{pior['% não conforme']:.0f}% fora do limite", delta_color="inverse")
@@ -278,7 +279,8 @@ def renderizar() -> None:
     if ind.tendencia:
         t = ind.tendencia
         kpi[3].metric("Tendência", t["direcao"].capitalize(),
-                    f"{t['variacao']:+.0f} p.p. ({t['antes']} → {t['depois']})")
+                    f"fora do limite: {t['fora_antes']:.0f}% → {t['fora_depois']:.0f}% "
+                    f"({t['antes']} → {t['depois']})", delta_color="off")
     else:
         kpi[3].metric("Tendência", "—")
 
@@ -288,7 +290,7 @@ def renderizar() -> None:
 
     c1, c2 = st.columns(2)
     with c1:
-        if ind.por_local is not None and ind.conformidade is not None:
+        if ind.por_local is not None and ind.pct_fora is not None:
             st.markdown("**Situação por local**")
             cores = {nome: cor for _, nome, cor in g.SEMAFORO}
             st.dataframe(ind.por_local.style.map(
