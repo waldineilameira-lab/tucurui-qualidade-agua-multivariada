@@ -23,8 +23,9 @@ N_BOOT = 2000
 K = 4  # componentes retidos
 
 
-def preparar(m: pd.DataFrame) -> pd.DataFrame:
-    return m[PARAMETROS].fillna(m[PARAMETROS].median())
+def preparar(m: pd.DataFrame, parametros=None) -> pd.DataFrame:
+    parametros = parametros or PARAMETROS
+    return m[parametros].fillna(m[parametros].median())
 
 
 def padronizar(x: np.ndarray) -> np.ndarray:
@@ -98,8 +99,9 @@ def silhueta(x: np.ndarray, g: np.ndarray) -> float:
     return float(np.mean(s))
 
 
-def diagnosticar(nome: str, m: pd.DataFrame) -> dict:
-    x = preparar(m).to_numpy(float)
+def diagnosticar(nome: str, m: pd.DataFrame, parametros=None) -> dict:
+    parametros = parametros or PARAMETROS
+    x = preparar(m, parametros).to_numpy(float)
     n, p = x.shape
     z = padronizar(x)
     val, cargas, r = acp(z)
@@ -149,7 +151,7 @@ def diagnosticar(nome: str, m: pd.DataFrame) -> dict:
     vals_b, cargas_b, cong_b = map(np.array, (vals_b, cargas_b, cong_b))
 
     # tabelas
-    tab_carga = pd.DataFrame(index=PARAMETROS)
+    tab_carga = pd.DataFrame(index=parametros)
     for j in range(K):
         tab_carga[f"CP{j + 1}"] = cargas[:, j].round(2)
         lo, hi = np.percentile(cargas_b[:, :, j], [2.5, 97.5], axis=0)
@@ -180,10 +182,15 @@ def diagnosticar(nome: str, m: pd.DataFrame) -> dict:
     return resumo
 
 
-v = versoes()
-linhas = [diagnosticar(nome, v[nome]) for nome in ["D", "A"]]
-tab = pd.DataFrame(linhas).set_index("versao").T
-tab.to_csv(RESULTADOS / "diagnostico_acp.csv")
-print(tab.to_string())
-print("\nCargas da versão D com IC de 95% (bootstrap):")
-print(pd.read_csv(RESULTADOS / "diagnostico_cargas_D.csv", index_col=0).to_string())
+def main() -> None:
+    v = versoes()
+    linhas = [diagnosticar(nome, v[nome]) for nome in ["D", "A"]]
+    tab = pd.DataFrame(linhas).set_index("versao").T
+    tab.to_csv(RESULTADOS / "diagnostico_acp.csv")
+    print(tab.to_string())
+    print("\nCargas da versão D com IC de 95% (bootstrap):")
+    print(pd.read_csv(RESULTADOS / "diagnostico_cargas_D.csv", index_col=0).to_string())
+
+
+if __name__ == "__main__":
+    main()
