@@ -12,6 +12,7 @@ resultados em `resultados/artigo/`.
 | 4 | `a4_correlacoes.py` | Correlações de Pearson e Spearman entre os 14 parâmetros, com correção de Holm e de Benjamini-Hochberg para as 91 comparações |
 | 5 | `a5_indicadores.py` | % de campanhas fora do limite da CONAMA 357/2005 (classe 2), por parâmetro, ponto, ano, estação e período, com limite de fósforo por ponto (cenário principal) e os cenários de 30 e 50 µg/L em todos os pontos |
 | 6 | `a6_diagnostico_acp.py` | Diagnóstico da ACP e dos grupos: KMO, Bartlett, análise paralela, efeito do log, bootstrap das cargas (congruência de Tucker) e dos grupos (Jaccard), silhueta |
+| 7 | `a7_acp_campanhas.py` | ACP e grupos por campanha (60 campanhas completas em 12 parâmetros), com variantes de 14 parâmetros e com preenchimento, comparadas à versão anual |
 
 ## Como rodar
 
@@ -27,6 +28,7 @@ python a3_sensibilidade.py
 python a4_correlacoes.py
 python a5_indicadores.py
 python a6_diagnostico_acp.py
+python a7_acp_campanhas.py
 ```
 
 O passo 1 só precisa rodar de novo se a planilha mudar; a tabela que ele gera já está em
@@ -38,6 +40,7 @@ O passo 1 só precisa rodar de novo se a planilha mudar; a tabela que ele gera j
   revolvimento de sedimentos distorcem a ACP.
 - **Versão D é a análise principal:** sem as 9 campanhas copiadas ou interpoladas e sem
   M1-2007, ano em que só restam 4 meses medidos. A versão A é a matriz publicada na dissertação.
+- **Camada:** superficial, como na dissertação ("sistema de água de superfície" do reservatório).
 - **Estações:** cheia de dezembro a abril; estiagem de maio a novembro.
 - **Unidades:** NH4 e NO3 estão em µg/L do íon e são convertidos para nitrogênio antes da
   comparação com a CONAMA.

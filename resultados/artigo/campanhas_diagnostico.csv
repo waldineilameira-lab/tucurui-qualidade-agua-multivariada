@@ -1,0 +1,42 @@
+,E,E14,Ei,D12
+n,60,32,131,20
+p,12,14,14,12
+n_por_parametro,5.0,2.29,9.36,1.67
+KMO,0.52,0.42,0.63,0.6
+bartlett_qui2,192.0,145.3,409.0,146.3
+bartlett_gl,66,91,91,66
+bartlett_p,3.1e-14,2.6e-04,7.4e-42,5.1e-08
+componentes_kaiser,5,6,5,3
+componentes_paralela,3,0,5,2
+autovalor_1,2.77,2.55,3.07,4.66
+autovalor_2,1.81,2.2,1.77,2.67
+autovalor_3,1.7,1.91,1.51,1.55
+autovalor_4,1.29,1.63,1.34,0.96
+limiar_paralela_1,2.04,2.67,1.73,2.99
+limiar_paralela_2,1.72,2.17,1.54,2.34
+limiar_paralela_3,1.52,1.87,1.41,1.91
+limiar_paralela_4,1.35,1.62,1.31,1.59
+autovalor_1_IC95,[2.50; 3.52],[2.66; 4.02],[2.90; 3.63],[4.13; 5.95]
+autovalor_2_IC95,[1.75; 2.45],[2.11; 2.97],[1.70; 2.24],[2.21; 3.41]
+autovalor_3_IC95,[1.43; 1.95],[1.69; 2.42],[1.44; 1.86],[1.20; 2.11]
+autovalor_4_IC95,[1.14; 1.55],[1.35; 1.94],[1.21; 1.54],[0.65; 1.40]
+tucker_boot_CP1_mediana,0.95,0.79,0.98,0.96
+tucker_boot_CP2_mediana,0.79,0.69,0.86,0.92
+tucker_boot_CP3_mediana,0.76,0.65,0.74,0.84
+tucker_boot_CP4_mediana,0.73,0.6,0.56,0.74
+tucker_boot_CP1_pct_ge_085,93.0,32.4,100.0,93.0
+tucker_boot_CP2_pct_ge_085,29.9,11.8,53.1,76.9
+tucker_boot_CP3_pct_ge_085,25.9,11.1,20.3,48.1
+tucker_boot_CP4_pct_ge_085,23.5,8.3,10.6,23.4
+tucker_log_CP1,0.97,0.82,0.98,1.0
+tucker_log_CP2,0.7,0.77,0.93,0.99
+tucker_log_CP3,0.61,0.9,0.74,0.98
+tucker_log_CP4,0.51,0.92,0.03,0.89
+componentes_kaiser_log,4,6,5,3
+ari_boot_mediana,0.39,0.39,0.51,0.59
+jaccard_grupo1,0.76,0.67,0.83,0.83
+jaccard_grupo2,0.64,0.68,0.63,0.77
+jaccard_grupo3,0.44,0.39,0.5,0.66
+silhueta,0.32,0.12,0.39,0.23
+reamostras_validas,2000,2000,2000,2000
+variancia_2cp,38.2,33.9,34.6,61.1
