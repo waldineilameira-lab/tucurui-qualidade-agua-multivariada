@@ -8,7 +8,10 @@ parâmetros que têm padrão na resolução:
   OD                     ≥ 5 mg/L
   pH                     6 a 9
   Turbidez               ≤ 100 NTU
-  Fósforo total          ≤ 30 µg/L (lêntico) ou ≤ 50 µg/L (intermediário)  -> ainda em decisão
+  Fósforo total          por tipo de ambiente (art. 15 da 357):
+                           M1 e M3, corpo do reservatório (lêntico; tempo de residência ~50 dias): ≤ 30 µg/L
+                           M5, entrada do rio Tocantins (tributário direto de ambiente lêntico): ≤ 50 µg/L
+                         Cenários de comparação: 30 µg/L e 50 µg/L em todos os pontos.
   Nitrogênio amoniacal   3,7 / 2,0 / 1,0 / 0,5 mg/L N conforme o pH da campanha
   Nitrato                ≤ 10 mg/L N
 Suposição: NH4 e NO3 estão em µg/L do íon (NH4+, NO3-) e são convertidos para N.
@@ -19,8 +22,9 @@ Todos os indicadores usam a mesma régua: % de campanhas fora do limite (maior =
 Semáforo por ponto: até 10% Adequado, até 30% Atenção, acima de 30% Crítico (critério de
 triagem do sistema, não da CONAMA).
 
-Uso:  python a5_indicadores.py              roda os dois cenários de fósforo
-Saídas: resultados/artigo/indicadores_P30_*.csv e indicadores_P50_*.csv
+Uso:  python a5_indicadores.py              roda o cenário principal e os dois de comparação
+Saídas: resultados/artigo/indicadores_principal_*.csv (M1/M3 30, M5 50 µg/L),
+        indicadores_P30_*.csv e indicadores_P50_*.csv
 """
 import numpy as np
 import pandas as pd
@@ -40,7 +44,11 @@ def limite_amonia(ph: float) -> float:
     return AMONIA_DOCE[2][-1][1]
 
 
-def violacoes(df: pd.DataFrame, limite_p: float) -> pd.DataFrame:
+# Limite de fósforo total (µg/L) por ponto no cenário principal
+LIMITE_P_PONTO = {"M1": 30, "M3": 30, "M5": 50}
+
+
+def violacoes(df: pd.DataFrame, limite_p) -> pd.DataFrame:
     """Matriz campanha × parâmetro: True fora do limite, False dentro, NaN sem medição."""
     v = pd.DataFrame(index=df.index)
 
@@ -50,7 +58,8 @@ def violacoes(df: pd.DataFrame, limite_p: float) -> pd.DataFrame:
     marca("OD", df.OD, df.OD < 5)
     marca("pH", df.pH, (df.pH < 6) | (df.pH > 9))
     marca("Turbidez", df.Turb, df.Turb > 100)
-    marca("Fósforo total", df.P, df.P > limite_p)
+    lim = df.ponto.map(limite_p) if isinstance(limite_p, dict) else limite_p
+    marca("Fósforo total", df.P, df.P > lim)
     n_amon = df.NH4 * N_NH4 / 1000
     marca("N amoniacal", df.NH4, n_amon > df.pH.map(limite_amonia))
     marca("Nitrato", df.NO3, df.NO3 * N_NO3 / 1000 > 10)
@@ -62,7 +71,7 @@ def pct(s: pd.Series) -> float:
     return round(100 * s.mean(), 1) if len(s) else np.nan
 
 
-def indicadores(df: pd.DataFrame, limite_p: float, sufixo: str) -> None:
+def indicadores(df: pd.DataFrame, limite_p, sufixo: str) -> None:
     v = violacoes(df, limite_p)
     # campanha fora = pelo menos um parâmetro fora (entre os medidos)
     df = df.assign(fora=v.max(axis=1, skipna=True))
@@ -85,7 +94,9 @@ def indicadores(df: pd.DataFrame, limite_p: float, sufixo: str) -> None:
     for nome, tab in saidas.items():
         tab.to_csv(RESULTADOS / f"indicadores_{sufixo}_{nome}.csv")
 
-    print(f"\n================ Fósforo total ≤ {limite_p:g} µg/L ================")
+    rotulo = (", ".join(f"{p} {v:g}" for p, v in limite_p.items()) if isinstance(limite_p, dict)
+              else f"{limite_p:g} em todos os pontos")
+    print(f"\n================ Fósforo total (µg/L): {rotulo} ================")
     print(f"Campanhas avaliadas: {len(df)}; fora do limite em pelo menos um parâmetro: "
           f"{pct(df.fora)}%")
     for nome, tab in saidas.items():
@@ -97,5 +108,6 @@ dados, _ = campanhas()
 dados = dados[~dados.suspeita].copy()
 print("Semáforo:", "; ".join(f"{nome} até {lim:g}%" if lim < 100 else f"{nome} acima de 30%"
                              for lim, nome, _ in SEMAFORO))
+indicadores(dados, LIMITE_P_PONTO, "principal")
 indicadores(dados, 30, "P30")
 indicadores(dados, 50, "P50")

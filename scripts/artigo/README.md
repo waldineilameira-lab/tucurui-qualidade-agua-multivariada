@@ -10,7 +10,7 @@ resultados em `resultados/artigo/`.
 | 2 | `a2_verificacao.py` | Verifica a qualidade dos dados com `src/qualidade_dados.py`: marcadores de texto, campanhas copiadas, interpoladas ou repetidas, lacunas e valores extremos |
 | 3 | `a3_sensibilidade.py` | ACP e agrupamento de Ward em quatro versões dos dados (A a D) e concordância com a dissertação (índice de Rand ajustado) |
 | 4 | `a4_correlacoes.py` | Correlações de Pearson e Spearman entre os 14 parâmetros, com correção de Holm e de Benjamini-Hochberg para as 91 comparações |
-| 5 | `a5_indicadores.py` | % de campanhas fora do limite da CONAMA 357/2005 (classe 2), por parâmetro, ponto, ano, estação e período, nos cenários de fósforo de 30 e 50 µg/L |
+| 5 | `a5_indicadores.py` | % de campanhas fora do limite da CONAMA 357/2005 (classe 2), por parâmetro, ponto, ano, estação e período, com limite de fósforo por ponto (cenário principal) e os cenários de 30 e 50 µg/L em todos os pontos |
 | 6 | `a6_diagnostico_acp.py` | Diagnóstico da ACP e dos grupos: KMO, Bartlett, análise paralela, efeito do log, bootstrap das cargas (congruência de Tucker) e dos grupos (Jaccard), silhueta |
 
 ## Como rodar
@@ -41,6 +41,7 @@ O passo 1 só precisa rodar de novo se a planilha mudar; a tabela que ele gera j
 - **Estações:** cheia de dezembro a abril; estiagem de maio a novembro.
 - **Unidades:** NH4 e NO3 estão em µg/L do íon e são convertidos para nitrogênio antes da
   comparação com a CONAMA.
+- **Limite de fósforo total:** 30 µg/L em M1 e M3 (corpo do reservatório, ambiente lêntico, tempo de residência de cerca de 50 dias) e 50 µg/L em M5 (entrada do rio Tocantins, tributário direto de ambiente lêntico), conforme o art. 15 da CONAMA 357/2005.
 - **Legislação:** a Resolução CONAMA 520/2026 alterou a 357/2005 só na parte de lançamento
   de efluentes; os padrões de qualidade da água continuam os mesmos.
 
