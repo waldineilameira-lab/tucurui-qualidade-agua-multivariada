@@ -13,6 +13,7 @@ resultados em `resultados/artigo/`.
 | 5 | `a5_indicadores.py` | % de campanhas fora do limite da CONAMA 357/2005 (classe 2), por parâmetro, ponto, ano, estação e período, com limite de fósforo por ponto (cenário principal) e os cenários de 30 e 50 µg/L em todos os pontos |
 | 6 | `a6_diagnostico_acp.py` | Diagnóstico da ACP e dos grupos: KMO, Bartlett, análise paralela, efeito do log, bootstrap das cargas (congruência de Tucker) e dos grupos (Jaccard), silhueta |
 | 7 | `a7_acp_campanhas.py` | ACP e grupos por campanha (60 campanhas completas em 12 parâmetros), com variantes de 14 parâmetros e com preenchimento, comparadas à versão anual |
+| 8 | `a8_figuras.py` | Figuras 2 a 5 do artigo em PNG (300 dpi), em `figuras/artigo/` |
 
 ## Como rodar
 
@@ -29,6 +30,7 @@ python a4_correlacoes.py
 python a5_indicadores.py
 python a6_diagnostico_acp.py
 python a7_acp_campanhas.py
+python a8_figuras.py
 ```
 
 O passo 1 só precisa rodar de novo se a planilha mudar; a tabela que ele gera já está em
