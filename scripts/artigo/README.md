@@ -11,6 +11,7 @@ resultados em `resultados/artigo/`.
 | 3 | `a3_sensibilidade.py` | ACP e agrupamento de Ward em quatro versões dos dados (A a D) e concordância com a dissertação (índice de Rand ajustado) |
 | 4 | `a4_correlacoes.py` | Correlações de Pearson e Spearman entre os 14 parâmetros, com correção de Holm e de Benjamini-Hochberg para as 91 comparações |
 | 5 | `a5_indicadores.py` | % de campanhas fora do limite da CONAMA 357/2005 (classe 2), por parâmetro, ponto, ano, estação e período, nos cenários de fósforo de 30 e 50 µg/L |
+| 6 | `a6_diagnostico_acp.py` | Diagnóstico da ACP e dos grupos: KMO, Bartlett, análise paralela, efeito do log, bootstrap das cargas (congruência de Tucker) e dos grupos (Jaccard), silhueta |
 
 ## Como rodar
 
@@ -25,6 +26,7 @@ python a2_verificacao.py
 python a3_sensibilidade.py
 python a4_correlacoes.py
 python a5_indicadores.py
+python a6_diagnostico_acp.py
 ```
 
 O passo 1 só precisa rodar de novo se a planilha mudar; a tabela que ele gera já está em
